@@ -172,48 +172,26 @@ class TestWebSocketManager:
         assert job_id not in manager.active_connections
 
 
-class TestStatusTransitionMessages:
-    """Test that status transition messages are correctly formatted."""
-    
-    def test_status_message_format(self):
-        """Test that status messages have the correct format."""
-        from datetime import datetime
-        
-        job_id = "test-job"
-        status = "STAGE_4_SANDBOX"
-        stage = "STAGE_4_SANDBOX"
-        
-        message = {
-            "status": status,
-            "stage": stage,
-            "timestamp": datetime.utcnow().isoformat()
-        }
-        
-        assert "status" in message
-        assert "stage" in message
-        assert "timestamp" in message
-        assert message["status"] == status
-        assert message["stage"] == stage
-    
-    def test_all_stages_have_messages(self):
-        """Test that all pipeline stages can generate messages."""
-        from datetime import datetime
-        from app.contracts import JobStatus
-        
-        stages = [
-            "STAGE_1_INGESTION",
-            "STAGE_2_DECOMPILATION",
-            "STAGE_3_AI_ANALYSIS",
-            "STAGE_4_SANDBOX",
-            "STAGE_5_SCORING",
-            "STAGE_6_REPORTING"
-        ]
-        
-        for stage in stages:
-            message = {
-                "status": stage,
-                "stage": stage,
-                "timestamp": datetime.utcnow().isoformat()
-            }
-            assert message["status"] == stage
-            assert message["stage"] == stage
+class TestWebSocketEndpoint:
+    """Real WebSocket endpoint tests using TestClient and app.main."""
+
+    def test_websocket_connect_registers_and_disconnects(self, client):
+        from app.websocket_manager import manager
+
+        job_id = "ws-endpoint-job"
+        with client.websocket_connect(f"/ws/jobs/{job_id}") as ws:
+            ws.send_text("ping")
+            assert job_id in manager.active_connections
+            assert len(manager.active_connections[job_id]) == 1
+        assert job_id not in manager.active_connections
+
+    def test_broadcast_delivers_status_message_to_real_websocket(self, client):
+        from app.tasks import _broadcast
+
+        job_id = "ws-broadcast-job"
+        with client.websocket_connect(f"/ws/jobs/{job_id}") as ws:
+            client.portal.call(_broadcast, job_id, "STAGE_4_SANDBOX", "STAGE_4_SANDBOX")
+            message = ws.receive_json()
+            assert message["status"] == "STAGE_4_SANDBOX"
+            assert message["stage"] == "STAGE_4_SANDBOX"
+            assert "timestamp" in message

@@ -2,12 +2,36 @@
 Pytest configuration and fixtures.
 """
 
-import pytest
+import os
 import sys
+import tempfile
 from pathlib import Path
+
+# Test environment: temporary SQLite database and temp storage directories,
+# configured through environment variables before app.database is imported.
+_TEST_TMP = tempfile.mkdtemp(prefix="apkshield-tests-")
+os.environ.setdefault("DATABASE_URL", f"sqlite:///{_TEST_TMP}/test.db")
+os.environ.setdefault("APK_STORAGE_PATH", f"{_TEST_TMP}/apks")
+os.environ.setdefault("REPORT_STORAGE_PATH", f"{_TEST_TMP}/reports")
+os.environ.setdefault("REDIS_URL", "redis://127.0.0.1:1/0")
+
+import pytest
 
 # Add app directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent / "app"))
+
+
+@pytest.fixture
+def client():
+    """TestClient against the real app with the temporary SQLite database."""
+    from fastapi.testclient import TestClient
+    from app.database import engine
+    from app.main import app
+    from app.models import Base
+
+    Base.metadata.create_all(bind=engine)
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 @pytest.fixture

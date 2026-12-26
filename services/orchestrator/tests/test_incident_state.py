@@ -1,121 +1,117 @@
 """
-Incident state machine tests.
-Test valid state transitions and persistence.
+Incident state machine tests against the real HTTP endpoint.
+Uses TestClient with a temporary SQLite database (see conftest.py) and the
+real /api/v1/jobs/{job_id}/incident-state route in app.main.
 """
 
+import uuid
+from datetime import datetime
+
 import pytest
-from app.contracts import IncidentState
+
+from app.database import SessionLocal
+from app.models import AnalysisJob
+
+
+def _create_job(incident_state: str = "OPEN") -> str:
+    job_id = f"incident-{uuid.uuid4()}"
+    db = SessionLocal()
+    try:
+        db.add(AnalysisJob(
+            job_id=job_id,
+            source="ANALYST_UPLOAD",
+            apk_filename="sample.apk",
+            status="COMPLETED",
+            incident_state=incident_state,
+        ))
+        db.commit()
+    finally:
+        db.close()
+    return job_id
+
+
+def _post_state(client, job_id: str, new_state: str):
+    return client.post(
+        f"/api/v1/jobs/{job_id}/incident-state",
+        json={"new_state": new_state},
+    )
+
+
+def _get_job_row(job_id: str) -> AnalysisJob:
+    db = SessionLocal()
+    try:
+        return db.query(AnalysisJob).filter(AnalysisJob.job_id == job_id).first()
+    finally:
+        db.close()
 
 
 class TestIncidentStateMachine:
-    """Test incident state machine transitions."""
-    
-    def test_valid_transitions(self):
-        """Test that all valid transitions are allowed."""
-        valid_transitions = {
-            IncidentState.OPEN: [IncidentState.UNDER_REVIEW],
-            IncidentState.UNDER_REVIEW: [IncidentState.ACTIONED, IncidentState.OPEN],
-            IncidentState.ACTIONED: [IncidentState.CLOSED, IncidentState.UNDER_REVIEW],
-            IncidentState.CLOSED: []  # Terminal state
-        }
-        
-        for from_state, to_states in valid_transitions.items():
-            for to_state in to_states:
-                # In the actual implementation, this would be validated
-                # Here we just verify the transition definition
-                assert to_state in [IncidentState.UNDER_REVIEW, IncidentState.ACTIONED, IncidentState.CLOSED, IncidentState.OPEN]
-    
-    def test_open_to_under_review(self):
-        """Test OPEN -> UNDER_REVIEW transition."""
-        from_state = IncidentState.OPEN
-        to_state = IncidentState.UNDER_REVIEW
-        assert to_state in [IncidentState.UNDER_REVIEW]  # Valid transition
-    
-    def test_under_review_to_actioned(self):
-        """Test UNDER_REVIEW -> ACTIONED transition."""
-        from_state = IncidentState.UNDER_REVIEW
-        to_state = IncidentState.ACTIONED
-        assert to_state in [IncidentState.ACTIONED, IncidentState.OPEN]  # Valid transition
-    
-    def test_under_review_to_open(self):
-        """Test UNDER_REVIEW -> OPEN transition (re-opening)."""
-        from_state = IncidentState.UNDER_REVIEW
-        to_state = IncidentState.OPEN
-        assert to_state in [IncidentState.ACTIONED, IncidentState.OPEN]  # Valid transition
-    
-    def test_actioned_to_closed(self):
-        """Test ACTIONED -> CLOSED transition."""
-        from_state = IncidentState.ACTIONED
-        to_state = IncidentState.CLOSED
-        assert to_state in [IncidentState.CLOSED, IncidentState.UNDER_REVIEW]  # Valid transition
-    
-    def test_actioned_to_under_review(self):
-        """Test ACTIONED -> UNDER_REVIEW transition (re-review)."""
-        from_state = IncidentState.ACTIONED
-        to_state = IncidentState.UNDER_REVIEW
-        assert to_state in [IncidentState.CLOSED, IncidentState.UNDER_REVIEW]  # Valid transition
-    
-    def test_closed_is_terminal(self):
-        """Test that CLOSED is a terminal state."""
-        # CLOSED has no valid outgoing transitions
-        terminal_state = IncidentState.CLOSED
-        assert terminal_state == IncidentState.CLOSED
-    
-    def test_invalid_transition_closed_to_open(self):
-        """Test that CLOSED -> OPEN is invalid."""
-        from_state = IncidentState.CLOSED
-        to_state = IncidentState.OPEN
-        # This should be invalid - CLOSED is terminal
-        # In the actual implementation, this would raise an error
-        assert from_state == IncidentState.CLOSED
-        assert to_state == IncidentState.OPEN  # But this transition is not allowed
-    
-    def test_invalid_transition_direct_to_closed(self):
-        """Test that direct transition to CLOSED from OPEN is invalid."""
-        from_state = IncidentState.OPEN
-        to_state = IncidentState.CLOSED
-        # OPEN can only go to UNDER_REVIEW, not directly to CLOSED
-        # In the actual implementation, this would raise an error
-        assert from_state == IncidentState.OPEN
-        assert to_state == IncidentState.CLOSED  # But this transition is not allowed
-    
-    def test_state_sequence(self):
-        """Test a complete valid state sequence."""
-        # Typical lifecycle: OPEN -> UNDER_REVIEW -> ACTIONED -> CLOSED
-        sequence = [
-            IncidentState.OPEN,
-            IncidentState.UNDER_REVIEW,
-            IncidentState.ACTIONED,
-            IncidentState.CLOSED
-        ]
-        
-        # Verify each step is valid
-        for i in range(len(sequence) - 1):
-            from_state = sequence[i]
-            to_state = sequence[i + 1]
-            
-            # Check if transition is valid
-            if from_state == IncidentState.OPEN:
-                assert to_state == IncidentState.UNDER_REVIEW
-            elif from_state == IncidentState.UNDER_REVIEW:
-                assert to_state in [IncidentState.ACTIONED, IncidentState.OPEN]
-            elif from_state == IncidentState.ACTIONED:
-                assert to_state in [IncidentState.CLOSED, IncidentState.UNDER_REVIEW]
-            elif from_state == IncidentState.CLOSED:
-                assert False  # Should not transition from CLOSED
-    
-    def test_re_review_sequence(self):
-        """Test a sequence with re-review."""
-        # OPEN -> UNDER_REVIEW -> ACTIONED -> UNDER_REVIEW -> ACTIONED -> CLOSED
-        sequence = [
-            IncidentState.OPEN,
-            IncidentState.UNDER_REVIEW,
-            IncidentState.ACTIONED,
-            IncidentState.UNDER_REVIEW,  # Re-review
-            IncidentState.ACTIONED,
-            IncidentState.CLOSED
-        ]
-        
-        # Verify the re-review step is valid
-        assert sequence[2] == IncidentState.ACTIONED
-        assert sequence[3] == IncidentState.UNDER_REVIEW  # Valid: ACTIONED -> UNDER_REVIEW
+    """Real state transitions through the endpoint."""
+
+    def test_open_to_under_review(self, client):
+        job_id = _create_job("OPEN")
+        response = _post_state(client, job_id, "UNDER_REVIEW")
+        assert response.status_code == 200
+        assert response.json() == {"job_id": job_id, "incident_state": "UNDER_REVIEW"}
+        row = _get_job_row(job_id)
+        assert row.incident_state == "UNDER_REVIEW"
+        assert row.incident_under_review_at is not None
+
+    def test_under_review_to_actioned(self, client):
+        job_id = _create_job("UNDER_REVIEW")
+        response = _post_state(client, job_id, "ACTIONED")
+        assert response.status_code == 200
+        assert _get_job_row(job_id).incident_state == "ACTIONED"
+        assert _get_job_row(job_id).incident_actioned_at is not None
+
+    def test_under_review_to_open(self, client):
+        job_id = _create_job("UNDER_REVIEW")
+        response = _post_state(client, job_id, "OPEN")
+        assert response.status_code == 200
+        assert _get_job_row(job_id).incident_state == "OPEN"
+
+    def test_actioned_to_closed(self, client):
+        job_id = _create_job("ACTIONED")
+        response = _post_state(client, job_id, "CLOSED")
+        assert response.status_code == 200
+        assert _get_job_row(job_id).incident_state == "CLOSED"
+        assert _get_job_row(job_id).incident_closed_at is not None
+
+    def test_actioned_to_under_review(self, client):
+        job_id = _create_job("ACTIONED")
+        response = _post_state(client, job_id, "UNDER_REVIEW")
+        assert response.status_code == 200
+        assert _get_job_row(job_id).incident_state == "UNDER_REVIEW"
+
+    def test_closed_is_terminal(self, client):
+        job_id = _create_job("CLOSED")
+        response = _post_state(client, job_id, "OPEN")
+        assert response.status_code == 400
+        assert "Invalid transition" in response.json()["detail"]
+        assert _get_job_row(job_id).incident_state == "CLOSED"
+
+    def test_invalid_transition_open_to_closed(self, client):
+        job_id = _create_job("OPEN")
+        response = _post_state(client, job_id, "CLOSED")
+        assert response.status_code == 400
+        assert _get_job_row(job_id).incident_state == "OPEN"
+
+    def test_invalid_transition_open_to_actioned(self, client):
+        job_id = _create_job("OPEN")
+        response = _post_state(client, job_id, "ACTIONED")
+        assert response.status_code == 400
+
+    def test_unknown_state_value_is_rejected(self, client):
+        job_id = _create_job("OPEN")
+        response = _post_state(client, job_id, "BOGUS")
+        assert response.status_code == 400
+        assert _get_job_row(job_id).incident_state == "OPEN"
+
+    def test_unknown_job_returns_404(self, client):
+        response = _post_state(client, "no-such-job", "UNDER_REVIEW")
+        assert response.status_code == 404
+
+    def test_missing_body_field_returns_422(self, client):
+        job_id = _create_job("OPEN")
+        response = client.post(f"/api/v1/jobs/{job_id}/incident-state", json={})
+        assert response.status_code == 422
