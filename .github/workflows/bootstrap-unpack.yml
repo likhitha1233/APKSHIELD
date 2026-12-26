@@ -1,0 +1,63 @@
+name: bootstrap-unpack
+
+on:
+  push:
+    paths:
+      - .github/workflows/bootstrap-unpack.yml
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack source into repo root
+        run: |
+          set -e
+          mkdir -p /tmp/unpack
+          unzip -q apkshield-COMBINED-FIXED.zip -d /tmp/unpack
+          tar -C /tmp/unpack/apkshield-final --exclude=./README.md -cf - . | tar -xf -
+          mkdir -p docs
+          cp /tmp/unpack/apkshield-final/README.md docs/review-notes.md
+          git rm -q apkshield-COMBINED-FIXED.zip
+          git rm -q .github/workflows/bootstrap-unpack.yml
+          cat > .gitignore <<'EOF'
+          # Python
+          __pycache__/
+          *.py[cod]
+          *.pyo
+          .pytest_cache/
+          .venv/
+          venv/
+          env/
+          *.egg-info/
+
+          # Node
+          node_modules/
+          .next/
+          out/
+          npm-debug.log*
+
+          # Secrets and local env files
+          .env
+          .env.local
+          .env.*.local
+
+          # Generated output and report folders
+          *.db
+          *.apk
+          *.pcap
+          *.log
+          *.pdf
+          data/
+          output/
+          reports/
+
+          # OS / editor
+          .DS_Store
+          EOF
+          git add -A
+          git -c user.name="likhitha1233" -c user.email="likhitha1233@users.noreply.github.com" commit -q -m "chore: unpack project source into repo root and remove ZIP archive"
+          git push origin HEAD:main
