@@ -23,7 +23,7 @@ npm run dev
 
 `lib/api.ts` is the only place that knows the orchestrator's routes and
 request shapes. Two of them are intentionally JSON-body POSTs
-(`/api/v1/jobs/{job_id}/incident-state`, `/api/v1/analyst-chat`) — the
+(`/api/v1/jobs/{job_id}/incident-state`, `/api/v1/jobs/{job_id}/analyst-chat`) — the
 delivered orchestrator originally took these as bare function parameters,
 which FastAPI binds as query parameters rather than body fields; see the
 orchestrator-side fix in `main.py`. This client posts to the *fixed*
@@ -31,8 +31,7 @@ shapes.
 
 ## What's verified vs. not
 
-`npx tsc --noEmit` and `npm run build` both pass clean in this review (see
-the top-level review notes) — the app compiles and every page renders.
-What is **not** verified here: an actual live run against a running
-orchestrator + WebSocket stream, since that requires the full docker
-compose stack up. Test that path before demo day.
+The web build is not verified. There is no `package-lock.json` in this
+repository, so `npm ci` fails, and CI has no web job. An actual live run
+against a running orchestrator + WebSocket stream is also not verified: it
+needs the full docker compose stack. Test both paths before a demo.

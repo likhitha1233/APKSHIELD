@@ -23,9 +23,9 @@ validation, same scoring. Both provider paths are covered by their own
 mocked-response test suites (`tests/test_stage3_dry_run.py` for Anthropic,
 `tests/test_stage3_gemini_dry_run.py` for Gemini).
 
-## Status: built and verified against real infrastructure
+## Status (from the earlier build pass)
 
-Everything below was actually run in the build environment, not just written:
+These notes come from the earlier build pass. The check re-run in this repository is the test suite (`20 passed`; see the root README). Live LLM calls were not verified here.
 
 - **Real dependency install**: fastapi, pydantic, anthropic, google-genai, androguard all installed and import cleanly.
 - **Real JADX (v1.5.6)** downloaded from its official GitHub release and confirmed runnable (`jadx --version`).

@@ -45,7 +45,7 @@ Side exits:
 - `POST /api/v1/submit` - Submit APK for analysis
 - `GET /api/v1/jobs/{job_id}` - Get job status and results
 - `POST /api/v1/jobs/{job_id}/incident-state` - Update incident state
-- `POST /api/v1/analyst-chat` - Evidence-grounded AI analyst chat
+- `POST /api/v1/jobs/{job_id}/analyst-chat` - Evidence-grounded AI analyst chat
 - `WS /ws/jobs/{job_id}` - WebSocket for real-time updates
 
 ### Internal API
@@ -116,7 +116,10 @@ pytest --cov=app tests/
 - `test_scoring.py` - Stage 5 scoring logic with boundary tests
 - `test_pipeline.py` - End-to-end pipeline with fixtures
 - `test_incident_state.py` - Incident state machine transitions
-- `test_websocket.py` - WebSocket broadcast functionality
+- `test_websocket.py` - WebSocket endpoint and broadcast (TestClient)
+- `test_reporting_and_chat.py` - Report/IOC building and analyst-chat helpers (mocked LLM)
+
+The incident-state and websocket tests run the real FastAPI app with a temporary SQLite database set through `DATABASE_URL`.
 
 ## Key Features
 
@@ -140,11 +143,11 @@ Robust handling of edge cases:
 
 Critical alerts auto-escalate after 4 hours (configurable via `SLA_ESCALATION_HOURS`).
 
-### DPDP Compliance
+### Data handling
 
-- APK binaries deleted after analysis
-- No data leaves the perimeter
-- Network-isolated sandbox
+- APK binaries are deleted after report generation
+- Decompiled code and findings are sent to the configured LLM provider
+- The compose network is NOT isolated: it is a normal bridge network
 
 ## Integration with Part A
 
