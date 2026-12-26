@@ -56,7 +56,7 @@ services:
     build:
       context: ./services/ai-engine
     env_file:
-      - ./services/ai-engine/.env.example
+      - ./services/ai-engine/.env
     volumes:
       # FIX: this mount was missing entirely. orchestrator writes the APK to
       # apk-storage and hands ai-engine a path on that same volume via
@@ -72,7 +72,7 @@ services:
     build:
       context: ./services/orchestrator
     env_file:
-      - ./services/orchestrator/.env.example
+      - ./services/orchestrator/.env
     environment:
       AI_ENGINE_URL: http://ai-engine:8001
       AI_ENGINE_CALLBACK_URL: http://orchestrator:8000/internal/v1/callback
@@ -96,7 +96,7 @@ services:
       context: ./services/orchestrator
     command: celery -A app.celery_app worker --loglevel=info
     env_file:
-      - ./services/orchestrator/.env.example
+      - ./services/orchestrator/.env
     environment:
       DATABASE_URL: postgresql://apkshield:apkshield@postgres:5432/apkshield
       REDIS_URL: redis://redis:6379/0
@@ -117,7 +117,7 @@ services:
       context: ./services/orchestrator
     command: celery -A app.celery_app beat --loglevel=info
     env_file:
-      - ./services/orchestrator/.env.example
+      - ./services/orchestrator/.env
     environment:
       DATABASE_URL: postgresql://apkshield:apkshield@postgres:5432/apkshield
       REDIS_URL: redis://redis:6379/0
@@ -128,27 +128,19 @@ services:
       redis:
         condition: service_healthy
 
-  # Network-isolated per Section 2: no route to the internet or to any
-  # other service except the orchestrator's internal API call.
+  # NOT network-isolated: this service runs on the normal apkshield-net
+  # bridge network with outbound access. Analyse real samples only inside
+  # an isolated VM.
   android-sandbox:
     build:
       context: ./services/android-sandbox
     volumes:
       - apk-storage:/data/apks:ro
     networks: [apkshield-net]
-    # FIX: comment previously said "current implementation is a simulation
-    # and doesn't yet need any network" - no longer true, this now does real
-    # ADB/Frida device control. Left uncommented for now because this
-    # service only needs to reach a LOCAL device (ReDroid container on this
-    # same network, or host USB/network passthrough for an AVD), never the
-    # public internet - a bridge network already satisfies that without
-    # `internal: true`. Turn `internal: true` on once a ReDroid container is
-    # added to this compose file and joined to apkshield-net, to guarantee
-    # zero outbound reachability at the network layer, not just by
-    # convention.
-    # networks:
-    #   apkshield-net:
-    #     internal: true
+    # Network isolation is NOT enabled here. apkshield-net is a normal
+    # bridge network with outbound access. If you add a local ReDroid
+    # container later, set `internal: true` on the network to block
+    # outbound traffic.
 
 
   web:
