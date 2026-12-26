@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import shutil
 import subprocess
 import hashlib
 from dataclasses import dataclass, field
@@ -40,13 +41,17 @@ from app.risk_registry import registry_multiplier_for, registry_category_for
 from app.citation_validator import ClassManifest
 
 LONG_STRING_THRESHOLD = 256
-# BUG FOUND ON REVIEW: the Dockerfile sets ENV JADX_BINARY=/opt/jadx/bin/jadx,
-# but this was hardcoded to the build sandbox's own path -- in the actual
-# container that mismatch would make every decompilation silently report
-# FAILED, since /home/claude/jadx would never exist there. Reads the env var
-# now, falling back to the sandbox path only for continuity with the tests
-# already run in this session.
-JADX_BINARY = os.environ.get("JADX_BINARY", "/home/claude/jadx/bin/jadx")
+logger = logging.getLogger(__name__)
+
+
+def _resolve_jadx_binary() -> Optional[str]:
+    """Find the JADX binary: JADX_BINARY env var first, otherwise look on
+    PATH. Returns None when JADX cannot be found; the caller reports that
+    clearly instead of assuming any personal or install-specific path."""
+    configured = os.environ.get("JADX_BINARY")
+    if configured:
+        return configured
+    return shutil.which("jadx")
 
 # Permission/API surface used to flag a class for Stage 3 deep analysis.
 # This is intentionally broader than the risk registry itself: the registry
@@ -143,9 +148,16 @@ def _run_jadx(apk_path: str, out_dir: str) -> bool:
     Returns True only if the subprocess ran at all (binary found, didn't
     time out) -- actual coverage is assessed separately.
     """
+    jadx_binary = _resolve_jadx_binary()
+    if not jadx_binary:
+        logger.warning(
+            "JADX binary not found: set JADX_BINARY or put 'jadx' on PATH. "
+            "Decompilation will be reported as FAILED."
+        )
+        return False
     try:
         subprocess.run(
-            [JADX_BINARY, "-d", out_dir, "--no-res", "-j", "2", apk_path],
+            [jadx_binary, "-d", out_dir, "--no-res", "-j", "2", apk_path],
             capture_output=True, text=True, timeout=180,
         )
         return Path(out_dir, "sources").exists()

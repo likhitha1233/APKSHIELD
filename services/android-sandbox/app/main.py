@@ -46,7 +46,7 @@ app = FastAPI(title="Android Sandbox", version="2.0.0")
 
 DWELL_TIME_SECONDS = int(os.getenv("DWELL_TIME_SECONDS", "90"))
 WORK_DIR = Path(os.getenv("SANDBOX_WORK_DIR", "/tmp/sandbox"))
-WORK_DIR.mkdir(parents=True, exist_ok=True)
+# Directories are created lazily on first detonation, never at import time.
 
 
 class DetonateRequest(BaseModel):

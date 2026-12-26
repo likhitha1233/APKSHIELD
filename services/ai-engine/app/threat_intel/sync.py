@@ -25,7 +25,9 @@ import csv
 import io
 import os
 import sys
+import tempfile
 from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 
@@ -33,8 +35,9 @@ from app.threat_intel.hash_db import HashDB
 from app.threat_intel.ipc2_db import IPC2DB
 
 MALWAREBAZAAR_AUTH_KEY = os.environ.get("MALWAREBAZAAR_AUTH_KEY", "")
-HASH_DB_PATH = os.environ.get("LOCAL_HASH_DB_PATH", "/data/threat-intel/hashes.db")
-IPC2_DB_PATH = os.environ.get("LOCAL_IPC2_DB_PATH", "/data/threat-intel/ipc2.db")
+_THREAT_INTEL_DIR = Path(tempfile.gettempdir()) / "apkshield" / "threat-intel"
+HASH_DB_PATH = os.environ.get("LOCAL_HASH_DB_PATH", str(_THREAT_INTEL_DIR / "hashes.db"))
+IPC2_DB_PATH = os.environ.get("LOCAL_IPC2_DB_PATH", str(_THREAT_INTEL_DIR / "ipc2.db"))
 
 
 def sync_malwarebazaar(hash_db: HashDB) -> int:

@@ -21,6 +21,7 @@ from .contracts import (
 from .websocket_manager import manager
 from .stage5_scoring import calculate_risk_score
 from .stage6_reporting import generate_pdf_report, generate_ioc_export
+from .config import apk_storage_path
 
 
 def _broadcast(job_id: str, status: str, stage: str):
@@ -153,7 +154,7 @@ def process_sandbox_result(self, job_id: str):
             raise Exception(f"Job {job_id} not found")
 
         sandbox_url = os.getenv("SANDBOX_SERVICE_URL", "http://android-sandbox:8002")
-        apk_path = f"/data/apks/{job_id}.apk"
+        apk_path = str(apk_storage_path() / f"{job_id}.apk")
 
         ai_findings = job.ai_result.get("findings", []) if job.ai_result else []
 
@@ -271,9 +272,9 @@ def generate_reports_task(self, job_id: str):
         _mark_stage(db, job, JobStatus.COMPLETED)
         _broadcast(job_id, job.status, "COMPLETED")
 
-        apk_path = f"/data/apks/{job_id}.apk"
-        if os.path.exists(apk_path):
-            os.remove(apk_path)
+        apk_path = apk_storage_path() / f"{job_id}.apk"
+        if apk_path.exists():
+            apk_path.unlink()
 
     except Exception as e:
         _fail_job(db, job, job_id, e)

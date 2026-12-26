@@ -42,6 +42,7 @@ from .websocket_manager import manager
 from .stage5_scoring import calculate_risk_score
 from .stage6_reporting import generate_pdf_report, generate_ioc_export
 from .analyst_chat import analyst_chat_query
+from .config import apk_storage_path, report_storage_path
 
 app = FastAPI(title="APKShield Orchestrator", version="1.0.0")
 
@@ -54,24 +55,23 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Storage paths
-APK_STORAGE_PATH = Path("/data/apks")
-REPORT_STORAGE_PATH = Path("/data/reports")
-APK_STORAGE_PATH.mkdir(parents=True, exist_ok=True)
-REPORT_STORAGE_PATH.mkdir(parents=True, exist_ok=True)
-
-# FIX: nothing previously served the files stage6_reporting.py writes to
-# /data/reports/. tasks.py stores report_pdf_url = "/reports/{job_id}.pdf"
-# and the frontend has a real, correctly-built download link for it - it
-# was just pointing at a 404. Mount the directory at the same /reports
-# prefix the stored URLs already use.
-app.mount("/reports", StaticFiles(directory=str(REPORT_STORAGE_PATH)), name="reports")
+# Storage paths come from environment variables (APK_STORAGE_PATH,
+# REPORT_STORAGE_PATH) and default to a per-user temp directory. Directories
+# are created lazily at startup / first use, never at import time, so
+# `import app.main` works as a normal user.
+app.mount(
+    "/reports",
+    StaticFiles(directory=str(report_storage_path()), check_dir=False),
+    name="reports",
+)
 
 
 @app.on_event("startup")
 async def startup_event():
-    """Initialize database on startup."""
+    """Initialize database and storage directories on startup."""
     init_db()
+    apk_storage_path().mkdir(parents=True, exist_ok=True)
+    report_storage_path().mkdir(parents=True, exist_ok=True)
 
 
 @app.get("/health")
@@ -134,8 +134,10 @@ async def submit_apk(
     import uuid
     job_id = str(uuid.uuid4())
     
-    # Store APK
-    apk_path = APK_STORAGE_PATH / f"{job_id}.apk"
+    # Store APK (storage directory is created on first use)
+    apk_dir = apk_storage_path()
+    apk_dir.mkdir(parents=True, exist_ok=True)
+    apk_path = apk_dir / f"{job_id}.apk"
     with apk_path.open("wb") as f:
         shutil.copyfileobj(file.file, f)
     

@@ -27,12 +27,29 @@ logger = logging.getLogger("ai-engine")
 
 app = FastAPI(title="APKShield AI Engine", version="1.0.0")
 
-HASH_DB_PATH = os.environ.get("LOCAL_HASH_DB_PATH", "/data/threat-intel/hashes.db")
-IPC2_DB_PATH = os.environ.get("LOCAL_IPC2_DB_PATH", "/data/threat-intel/ipc2.db")
+_THREAT_INTEL_DIR = Path(tempfile.gettempdir()) / "apkshield" / "threat-intel"
+HASH_DB_PATH = os.environ.get("LOCAL_HASH_DB_PATH", str(_THREAT_INTEL_DIR / "hashes.db"))
+IPC2_DB_PATH = os.environ.get("LOCAL_IPC2_DB_PATH", str(_THREAT_INTEL_DIR / "ipc2.db"))
 JADX_WORK_DIR = os.environ.get("JADX_WORK_DIR", "/tmp/apkshield-jadx")
 
-_hash_db = HashDB(HASH_DB_PATH)
-_ipc2_db = IPC2DB(IPC2_DB_PATH)
+# The threat-intel databases are opened lazily on first use (they default to
+# a per-user temp directory), so importing the app creates no directories.
+_hash_db = None
+_ipc2_db = None
+
+
+def _get_hash_db() -> HashDB:
+    global _hash_db
+    if _hash_db is None:
+        _hash_db = HashDB(HASH_DB_PATH)
+    return _hash_db
+
+
+def _get_ipc2_db() -> IPC2DB:
+    global _ipc2_db
+    if _ipc2_db is None:
+        _ipc2_db = IPC2DB(IPC2_DB_PATH)
+    return _ipc2_db
 
 # In-memory result cache keyed by job_id, serving GET /internal/v1/analyze/{job_id}.
 # This is NOT the system of record (the orchestrator's Postgres is) -- it's
@@ -121,7 +138,7 @@ async def _run_pipeline_and_callback(request: AnalyzeRequest) -> None:
 
 
 def _run_stages_1_and_2(request: AnalyzeRequest):
-    stage1 = run_stage1(request.apk_storage_path, _hash_db)
+    stage1 = run_stage1(request.apk_storage_path, _get_hash_db())
     jadx_out_dir = str(Path(JADX_WORK_DIR) / request.job_id)
     stage2 = run_stage2(request.apk_storage_path, jadx_out_dir)
     return stage1, stage2

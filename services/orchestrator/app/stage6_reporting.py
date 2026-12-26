@@ -14,8 +14,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 from reportlab.lib import colors
 
-REPORT_STORAGE_PATH = Path("/data/reports")
-REPORT_STORAGE_PATH.mkdir(parents=True, exist_ok=True)
+from .config import report_storage_path
 
 
 def generate_pdf_report(job_id: str, job: Any) -> str:
@@ -24,7 +23,9 @@ def generate_pdf_report(job_id: str, job: Any) -> str:
     
     Returns the file path to the generated PDF.
     """
-    pdf_path = REPORT_STORAGE_PATH / f"{job_id}.pdf"
+    report_dir = report_storage_path()
+    report_dir.mkdir(parents=True, exist_ok=True)
+    pdf_path = report_dir / f"{job_id}.pdf"
     
     # Create PDF document
     doc = SimpleDocTemplate(
@@ -233,7 +234,9 @@ def generate_ioc_export(job_id: str, job: Any) -> str:
     
     Returns the file path to the generated JSON.
     """
-    ioc_path = REPORT_STORAGE_PATH / f"{job_id}_ioc.json"
+    report_dir = report_storage_path()
+    report_dir.mkdir(parents=True, exist_ok=True)
+    ioc_path = report_dir / f"{job_id}_ioc.json"
     
     iocs = {
         "job_id": job_id,
