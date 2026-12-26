@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Node
+node_modules/
+.next/
+out/
+npm-debug.log*
+
+# Secrets and local env files
+.env
+.env.local
+.env.*.local
+
+# Generated output and report folders
+*.db
+*.apk
+*.pcap
+*.log
+*.pdf
+data/
+output/
+reports/
+
+# OS / editor
+.DS_Store

@@ -1,0 +1,26 @@
+# FIX: fastapi==0.104.1 pins anyio<4.0.0; google-genai (added for the Gemini
+# fallback below) requires anyio>=4.8.0. No anyio version satisfies both -
+# pip's resolver hard-fails with ResolutionImpossible, not just a warning.
+# Bumped to a current stable release (same version already proven working
+# in Part A) which supports anyio 4.x. None of the FastAPI APIs this
+# codebase actually uses (routing, Depends, Pydantic models, WebSocket,
+# StaticFiles) changed across this range.
+fastapi==0.115.6
+uvicorn[standard]==0.24.0
+celery==5.3.4
+redis==5.0.1
+sqlalchemy==2.0.23
+psycopg2-binary==2.9.9
+pydantic==2.5.0
+pydantic-settings==2.1.0
+python-multipart==0.0.6
+# FIX: websockets==12.0 conflicted with google-genai's range (>=13.0.0, <15.1.0).
+websockets==14.1
+anthropic==0.7.8
+google-genai==1.28.0
+reportlab==4.0.7
+pytest==7.4.3
+pytest-asyncio==0.21.1
+# FIX: httpx==0.25.2 conflicted with google-genai's floor of httpx>=0.28.1.
+# Bumped to match Part A's pin for consistency.
+httpx==0.28.1

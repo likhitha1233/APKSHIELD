@@ -1,0 +1,38 @@
+# Runs the AI Engine completely standalone -- no dependency on Part B.
+# Includes the mock callback receiver so the full analyze -> callback loop
+# is testable in isolation. LOCAL DEV/DEMO ONLY -- see the Deployment Ban
+# in Document 1, Section 8; this is not a production deployment artifact.
+services:
+  ai-engine:
+    build: .
+    ports:
+      - "8001:8001"
+    environment:
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - GEMINI_MODEL_ID=${GEMINI_MODEL_ID:-gemini-2.5-flash}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - CLAUDE_MODEL_ID=${CLAUDE_MODEL_ID:-claude-sonnet-5}
+      - LOCAL_HASH_DB_PATH=/data/threat-intel/hashes.db
+      - LOCAL_IPC2_DB_PATH=/data/threat-intel/ipc2.db
+      - MALWAREBAZAAR_AUTH_KEY=${MALWAREBAZAAR_AUTH_KEY:-}
+    volumes:
+      - ./data/apks:/data/apks:ro          # read-only input mount
+      - threat-intel-data:/data/threat-intel # write-only-in-spirit artifact store
+    networks:
+      - apkshield-net
+
+  mock-callback:
+    build: .
+    command: ["python3", "mock_callback_server.py"]
+    ports:
+      - "9001:9001"
+    networks:
+      - apkshield-net
+
+networks:
+  apkshield-net:
+    driver: bridge
+
+volumes:
+  threat-intel-data:

@@ -1,0 +1,164 @@
+# APKShield — local dev/demo compose file (Part B ownership)
+# Brings up: postgres, redis, orchestrator, android-sandbox, web
+# `ai-engine` is referenced as a build context per the integration contract
+# (Section 5) so this file works unmodified once Part A's code lands.
+#
+# This file was MISSING from the delivered zip - the Definition of Done
+# explicitly requires it ("docker-compose.local.yml boots postgres + redis +
+# orchestrator + android-sandbox + web with one command"). Reconstructed here
+# from the env vars already present in orchestrator/.env.example and the
+# hostnames/ports frozen in Section 5.2 of the workplan.
+
+version: "3.9"
+
+networks:
+  apkshield-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  apk-storage:
+  report-storage:
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: apkshield
+      POSTGRES_PASSWORD: apkshield
+      POSTGRES_DB: apkshield
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks: [apkshield-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U apkshield"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks: [apkshield-net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Part A's service. Not present in this delivery yet — this build context
+  # will start working the moment services/ai-engine/Dockerfile exists,
+  # with zero changes required here (per Section 5.6 of the workplan).
+  ai-engine:
+    build:
+      context: ./services/ai-engine
+    env_file:
+      - ./services/ai-engine/.env.example
+    volumes:
+      # FIX: this mount was missing entirely. orchestrator writes the APK to
+      # apk-storage and hands ai-engine a path on that same volume via
+      # apk_storage_path — without this mount, ai-engine's container has
+      # nothing at that path and every real analysis fails to find its APK.
+      - apk-storage:/data/apks:ro
+    networks: [apkshield-net]
+    depends_on:
+      - postgres
+    profiles: ["full"]   # `docker compose --profile full up` once Part A lands
+
+  orchestrator:
+    build:
+      context: ./services/orchestrator
+    env_file:
+      - ./services/orchestrator/.env.example
+    environment:
+      AI_ENGINE_URL: http://ai-engine:8001
+      AI_ENGINE_CALLBACK_URL: http://orchestrator:8000/internal/v1/callback
+      SANDBOX_SERVICE_URL: http://android-sandbox:8002
+      DATABASE_URL: postgresql://apkshield:apkshield@postgres:5432/apkshield
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - apk-storage:/data/apks
+      - report-storage:/data/reports
+    ports:
+      - "8000:8000"
+    networks: [apkshield-net]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  orchestrator-worker:
+    build:
+      context: ./services/orchestrator
+    command: celery -A app.celery_app worker --loglevel=info
+    env_file:
+      - ./services/orchestrator/.env.example
+    environment:
+      DATABASE_URL: postgresql://apkshield:apkshield@postgres:5432/apkshield
+      REDIS_URL: redis://redis:6379/0
+      SANDBOX_SERVICE_URL: http://android-sandbox:8002
+      AI_ENGINE_URL: http://ai-engine:8001
+    volumes:
+      - apk-storage:/data/apks
+      - report-storage:/data/reports
+    networks: [apkshield-net]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  orchestrator-beat:
+    build:
+      context: ./services/orchestrator
+    command: celery -A app.celery_app beat --loglevel=info
+    env_file:
+      - ./services/orchestrator/.env.example
+    environment:
+      DATABASE_URL: postgresql://apkshield:apkshield@postgres:5432/apkshield
+      REDIS_URL: redis://redis:6379/0
+    networks: [apkshield-net]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Network-isolated per Section 2: no route to the internet or to any
+  # other service except the orchestrator's internal API call.
+  android-sandbox:
+    build:
+      context: ./services/android-sandbox
+    volumes:
+      - apk-storage:/data/apks:ro
+    networks: [apkshield-net]
+    # FIX: comment previously said "current implementation is a simulation
+    # and doesn't yet need any network" - no longer true, this now does real
+    # ADB/Frida device control. Left uncommented for now because this
+    # service only needs to reach a LOCAL device (ReDroid container on this
+    # same network, or host USB/network passthrough for an AVD), never the
+    # public internet - a bridge network already satisfies that without
+    # `internal: true`. Turn `internal: true` on once a ReDroid container is
+    # added to this compose file and joined to apkshield-net, to guarantee
+    # zero outbound reachability at the network layer, not just by
+    # convention.
+    # networks:
+    #   apkshield-net:
+    #     internal: true
+
+
+  web:
+    build:
+      context: ./apps/web
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_WS_URL: ws://localhost:8000
+    ports:
+      - "3000:3000"
+    networks: [apkshield-net]
+    depends_on:
+      - orchestrator

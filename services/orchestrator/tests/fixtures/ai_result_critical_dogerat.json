@@ -1,0 +1,46 @@
+{
+  "job_id": "fixture-critical-001",
+  "apk_sha256": "c2a1b3d4c2a1b3d4c2a1b3d4c2a1b3d4c2a1b3d4c2a1b3d4c2a1b3d4c2a1b3d4",
+  "status": "SUCCESS",
+  "hash_known": false,
+  "decompilation_status": "SUCCESS",
+  "classes_analyzed": 22,
+  "classes_total_prioritized": 22,
+  "tokens_used_estimate": 48000,
+  "malware_family_assessment": "DogeRAT variant",
+  "attack_chain_summary": "Accessibility-service overlay over banking app windows, OTP interception via SMS broadcast receiver, contact-list exfiltration — all to one C2 endpoint.",
+  "findings": [
+    {
+      "finding_id": "f1", "source": "AI_STATIC", "severity": "CRITICAL",
+      "title": "Accessibility Overlay Attack",
+      "class_name": "com.ultra.service.UltraAccessibilityService",
+      "method_signature": "onAccessibilityEvent(AccessibilityEvent event)",
+      "description": "Renders a transparent overlay over banking-app windows; overlay content fetched from C2 at runtime.",
+      "evidence_weight": 11.7, "citation_validated": true, "corroborated_at_runtime": null
+    },
+    {
+      "finding_id": "f2", "source": "AI_STATIC", "severity": "CRITICAL",
+      "title": "OTP Interception Sink",
+      "class_name": "com.ultra.receivers.SMSBroadcastReceiver",
+      "method_signature": "onReceive(Context ctx, Intent intent)",
+      "description": "Intercepts 6-digit OTP SMS content and exfiltrates via HTTP POST to a known-bad C2 address.",
+      "evidence_weight": 11.7, "citation_validated": true, "corroborated_at_runtime": null
+    },
+    {
+      "finding_id": "f3", "source": "AI_STATIC", "severity": "HIGH",
+      "title": "Data Exfiltration",
+      "class_name": "com.ultra.workers.ContactHarvester",
+      "method_signature": "run()",
+      "description": "Serializes the full contacts table to JSON and exfiltrates to the same C2 endpoint.",
+      "evidence_weight": 7.8, "citation_validated": true, "corroborated_at_runtime": null
+    }
+  ],
+  "ai_score_raw": 65.0,
+  "obfuscation_detected": false,
+  "obfuscation_risk_flag": false,
+  "prompt_injection_flags": [],
+  "hallucinated_citations_filtered": 0,
+  "analysis_duration_seconds": 54.2,
+  "natural_language_summary": "Banking Trojan (DogeRAT family) with overlay attack capability targeting SBI, Paytm, and UPI users.",
+  "error_message": null
+}

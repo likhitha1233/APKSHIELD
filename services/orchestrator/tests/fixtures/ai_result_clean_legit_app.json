@@ -1,0 +1,21 @@
+{
+  "job_id": "fixture-clean-002",
+  "apk_sha256": "9f8e7d6c9f8e7d6c9f8e7d6c9f8e7d6c9f8e7d6c9f8e7d6c9f8e7d6c9f8e7d6c",
+  "status": "SUCCESS",
+  "hash_known": true,
+  "decompilation_status": "SUCCESS",
+  "classes_analyzed": 14,
+  "classes_total_prioritized": 14,
+  "tokens_used_estimate": 21000,
+  "malware_family_assessment": null,
+  "attack_chain_summary": "No malicious behavior identified. Permission usage is consistent with a legitimate banking application's stated functionality.",
+  "findings": [],
+  "ai_score_raw": 4.0,
+  "obfuscation_detected": false,
+  "obfuscation_risk_flag": false,
+  "prompt_injection_flags": [],
+  "hallucinated_citations_filtered": 0,
+  "analysis_duration_seconds": 31.6,
+  "natural_language_summary": "No indicators of banking-trojan behavior found. Official PSB application signature verified.",
+  "error_message": null
+}

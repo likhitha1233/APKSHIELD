@@ -1,0 +1,29 @@
+{
+  "job_id": "fixture-escalated-003",
+  "apk_sha256": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+  "status": "ESCALATED",
+  "hash_known": false,
+  "decompilation_status": "PARTIAL",
+  "classes_analyzed": 6,
+  "classes_total_prioritized": 31,
+  "tokens_used_estimate": 9000,
+  "malware_family_assessment": "Possible GodFather variant (low confidence)",
+  "attack_chain_summary": "Heavy obfuscation prevented full reconstruction of the attack chain; partial evidence suggests accessibility-service abuse.",
+  "findings": [
+    {
+      "finding_id": "f1", "source": "AI_STATIC", "severity": "MEDIUM",
+      "title": "Heavy Code Obfuscation Detected",
+      "class_name": "com.a.a.a", "method_signature": "a(int, int)",
+      "description": "Class and method names are systematically obfuscated; control flow is heavily flattened, preventing confident intent reconstruction.",
+      "evidence_weight": 8.0, "citation_validated": true, "corroborated_at_runtime": null
+    }
+  ],
+  "ai_score_raw": 42.0,
+  "obfuscation_detected": true,
+  "obfuscation_risk_flag": true,
+  "prompt_injection_flags": [],
+  "hallucinated_citations_filtered": 1,
+  "analysis_duration_seconds": 47.9,
+  "natural_language_summary": "Heavily obfuscated sample; static analysis confidence is low. Recommend prioritizing sandbox corroboration and manual review.",
+  "error_message": null
+}
