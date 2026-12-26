@@ -22,7 +22,7 @@ from google import genai
 from google.genai import types as genai_types
 
 from app.contracts import Finding, FindingSeverity, FindingSource
-from app.citation_validator import ClassManifest, validate_citations, detect_embedded_string_only_findings
+from app.citation_validator import ClassManifest, validate_citations
 from app.risk_registry import registry_multiplier_for
 from app.stage2_decompile import Stage2Result
 
@@ -207,6 +207,8 @@ def run_stage3(stage2: Stage2Result, client=None, provider: Optional[str] = None
             "ai_score_raw": 0.0,
             "obfuscation_detected": False,
             "obfuscation_risk_flag": False,
+            # Automatic prompt-injection detection is not implemented. The
+            # contract field is kept and stays empty.
             "prompt_injection_flags": [],
             "hallucinated_citations_filtered": 0,
             "analysis_duration_seconds": round(time.time() - t0, 2),
@@ -251,7 +253,11 @@ def run_stage3(stage2: Stage2Result, client=None, provider: Optional[str] = None
         "ai_score_raw": ai_score,
         "obfuscation_detected": payload.get("obfuscation_detected", False),
         "obfuscation_risk_flag": payload.get("obfuscation_detected", False),
-        "prompt_injection_flags": [],  # populated by detect_embedded_string_only_findings upstream if wired to Stage 2 xref data
+        # Automatic prompt-injection detection is not implemented. The helper
+        # detect_embedded_string_only_findings exists in citation_validator.py
+        # but is not wired to Stage 2 cross-reference data, so this list stays
+        # empty. Prompt isolation (<code_artifact> block) is implemented.
+        "prompt_injection_flags": [],
         "hallucinated_citations_filtered": validation.hallucinated_citations_filtered,
         "analysis_duration_seconds": round(time.time() - t0, 2),
         "natural_language_summary": payload.get("natural_language_summary", ""),
